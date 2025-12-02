@@ -326,7 +326,7 @@ def train_all_models(X_train, y_train, X_test, y_test,
     return models
 
 
-def save_model(model_dict, model_key, save_dir=MODELS_DIR):
+def save_model(model_dict, model_key, save_dir=MODELS_DIR, suffix=""):
     """
     Save a trained model to disk
     
@@ -334,12 +334,14 @@ def save_model(model_dict, model_key, save_dir=MODELS_DIR):
         model_dict: Dictionary containing model and metadata
         model_key: Key identifier for the model
         save_dir: Directory to save the model
+        suffix: Optional suffix to add to the filename (e.g., "_all_features")
     """
     save_dir = Path(save_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
     
     model_name = model_dict['model_name'].lower().replace(' ', '_')
-    filepath = save_dir / f"{model_key}_{model_name}.joblib"
+    suffix_str = f"_{suffix}" if suffix else ""
+    filepath = save_dir / f"{model_key}_{model_name}{suffix_str}.joblib"
     
     joblib.dump(model_dict['model'], filepath)
     print(f"✓ Model saved to: {filepath}")

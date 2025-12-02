@@ -146,7 +146,7 @@ def compare_models(models_dict, save_path=None):
     return comparison_df
 
 
-def plot_actual_vs_predicted(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
+def plot_actual_vs_predicted(models_dict, X_test, y_test, save_dir=FIGURES_DIR, filename="actual_vs_predicted.png"):
     """
     Plot actual vs predicted values for all models
     
@@ -155,6 +155,7 @@ def plot_actual_vs_predicted(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
         X_test: Test features
         y_test: True target values
         save_dir: Directory to save plots
+        filename: Name of the file to save (default: "actual_vs_predicted.png")
     """
     save_dir = Path(save_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
@@ -194,14 +195,14 @@ def plot_actual_vs_predicted(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
     
     plt.tight_layout()
     
-    save_path = save_dir / "actual_vs_predicted.png"
+    save_path = save_dir / filename
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     print(f"\n✓ Actual vs Predicted plots saved to: {save_path}")
     
     plt.show()
 
 
-def plot_residuals(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
+def plot_residuals(models_dict, X_test, y_test, save_dir=FIGURES_DIR, filename="residual_plots.png"):
     """
     Plot residual plots for all models
     
@@ -210,6 +211,7 @@ def plot_residuals(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
         X_test: Test features
         y_test: True target values
         save_dir: Directory to save plots
+        filename: Name of the file to save (default: "residual_plots.png")
     """
     save_dir = Path(save_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
@@ -241,7 +243,7 @@ def plot_residuals(models_dict, X_test, y_test, save_dir=FIGURES_DIR):
     
     plt.tight_layout()
     
-    save_path = save_dir / "residual_plots.png"
+    save_path = save_dir / filename
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     print(f"\n✓ Residual plots saved to: {save_path}")
     

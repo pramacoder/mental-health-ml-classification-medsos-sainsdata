@@ -386,16 +386,7 @@ def main():
     # Additional information
     st.markdown("---")
     
-    # Warning disclaimer
-    st.markdown("""
-    <div class="warning-box">
-        <h4>⚠️ Important Disclaimer</h4>
-        <p>This application is for educational and research purposes only. 
-        The predictions should not be used as a substitute for professional 
-        mental health diagnosis or treatment. If you have concerns about your 
-        mental health, please consult with a qualified healthcare professional.</p>
-    </div>
-    """, unsafe_allow_html=True)
+
 
 
 if __name__ == "__main__":
