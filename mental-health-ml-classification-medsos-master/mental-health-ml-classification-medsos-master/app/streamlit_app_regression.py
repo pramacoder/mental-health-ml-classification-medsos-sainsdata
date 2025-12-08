@@ -10,10 +10,17 @@ from pathlib import Path
 import sys
 
 # Add src to path for imports
-sys.path.append(str(Path(__file__).parent.parent / "src"))
+src_path = str(Path(__file__).parent.parent / "src")
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
 
-from infer_regression import HappinessIndexPredictor
-from config import MODELS_DIR
+# Import modules
+try:
+    from infer_regression import HappinessIndexPredictor
+    from config import MODELS_DIR
+except ImportError as e:
+    st.error(f"Import error: {e}")
+    st.stop()
 
 
 # Page configuration
@@ -63,27 +70,67 @@ if 'model_loaded' not in st.session_state:
     st.session_state.model_loaded = False
 if 'selected_model' not in st.session_state:
     st.session_state.selected_model = 'knn'
+if 'use_all_features' not in st.session_state:
+    st.session_state.use_all_features = False
 
 
-@st.cache_resource
-def load_model(model_key='knn'):
+def load_model(model_key='knn', use_all_features=False):
     """Load the trained regression model and return predictor instance"""
     try:
-        predictor = HappinessIndexPredictor(model_key=model_key)
+        # Reload module to ensure we have the latest version
+        import importlib
+        if 'infer_regression' in sys.modules:
+            importlib.reload(sys.modules['infer_regression'])
+            # Re-import after reload
+            from infer_regression import HappinessIndexPredictor
+        else:
+            from infer_regression import HappinessIndexPredictor
+        
+        # Create predictor instance with all features parameter
+        predictor = HappinessIndexPredictor(model_key=model_key, use_all_features=use_all_features)
         predictor.load_model()
         return predictor
+    except TypeError as e:
+        # If TypeError about unexpected keyword argument, try without it
+        if 'unexpected keyword argument' in str(e) and 'use_all_features' in str(e):
+            st.warning("Using fallback: model version may not support use_all_features parameter")
+            try:
+                predictor = HappinessIndexPredictor(model_key=model_key)
+                if hasattr(predictor, 'use_all_features'):
+                    predictor.use_all_features = use_all_features
+                predictor.load_model()
+                return predictor
+            except Exception as e2:
+                st.error(f"Error loading model (fallback): {str(e2)}")
+                return None
+        else:
+            st.error(f"Error loading model: {str(e)}")
+            import traceback
+            st.error(f"Traceback: {traceback.format_exc()}")
+            return None
     except Exception as e:
         st.error(f"Error loading model: {str(e)}")
+        import traceback
+        st.error(f"Traceback: {traceback.format_exc()}")
         return None
 
 
-def get_available_models():
+def get_available_models(use_all_features=False):
     """Get list of available trained models"""
     model_files = list(MODELS_DIR.glob("*.joblib"))
     models = []
     
+    suffix = "_all_features" if use_all_features else ""
+    
     for model_file in model_files:
         name = model_file.stem
+        
+        # Filter based on use_all_features
+        if use_all_features and "_all_features" not in name:
+            continue
+        if not use_all_features and "_all_features" in name:
+            continue
+        
         if 'knn' in name.lower():
             models.append(('knn', 'K-Nearest Neighbors'))
         elif 'linear' in name.lower() or 'regression' in name.lower():
@@ -139,28 +186,51 @@ def main():
     with st.sidebar:
         st.header("⚙️ Model Selection")
         
-        # Get available models
-        available_models = get_available_models()
-        
-        # Model selection
-        model_options = {name: key for key, name in available_models}
-        selected_model_name = st.selectbox(
-            "Select Model",
-            options=list(model_options.keys()),
-            index=0
+        # Feature selection option
+        st.subheader("📊 Feature Selection")
+        use_all_features = st.radio(
+            "Model Type",
+            options=[False, True],
+            format_func=lambda x: "All Features (No Selection)" if x else "With Feature Selection",
+            index=0 if not st.session_state.use_all_features else 1,
+            help="Choose whether to use model trained with all features or with feature selection"
         )
-        selected_model_key = model_options[selected_model_name]
+        st.session_state.use_all_features = use_all_features
         
-        # Load model button
-        if st.button("🔄 Load Model", type="primary"):
-            with st.spinner("Loading model..."):
-                st.session_state.predictor = load_model(selected_model_key)
-                st.session_state.selected_model = selected_model_key
-                if st.session_state.predictor:
-                    st.session_state.model_loaded = True
-                    st.success(f"✅ {selected_model_name} loaded successfully!")
-                else:
-                    st.session_state.model_loaded = False
+        if use_all_features:
+            st.info("ℹ️ Using model trained with ALL features (no feature selection)")
+        else:
+            st.info("ℹ️ Using model trained with feature selection")
+        
+        st.markdown("---")
+        
+        # Get available models based on feature selection choice
+        available_models = get_available_models(use_all_features=use_all_features)
+        
+        if not available_models:
+            st.warning(f"No models found for {'all features' if use_all_features else 'feature selection'} mode")
+            st.info("Please train models first or switch to the other mode")
+        else:
+            # Model selection
+            model_options = {name: key for key, name in available_models}
+            selected_model_name = st.selectbox(
+                "Select Model",
+                options=list(model_options.keys()),
+                index=0
+            )
+            selected_model_key = model_options[selected_model_name]
+            
+            # Load model button
+            if st.button("🔄 Load Model", type="primary"):
+                with st.spinner("Loading model..."):
+                    st.session_state.predictor = load_model(selected_model_key, use_all_features=use_all_features)
+                    st.session_state.selected_model = selected_model_key
+                    if st.session_state.predictor:
+                        st.session_state.model_loaded = True
+                        model_type_text = " (All Features)" if use_all_features else " (Feature Selection)"
+                        st.success(f"✅ {selected_model_name}{model_type_text} loaded successfully!")
+                    else:
+                        st.session_state.model_loaded = False
         
         # Model info
         if st.session_state.model_loaded and st.session_state.predictor:
@@ -172,6 +242,7 @@ def main():
                 st.write(f"**Model Type:** {info['model_type']}")
                 st.write(f"**Model Name:** {info['model_name']}")
                 st.write(f"**Features Used:** {len([f for f in info['features'] if f != 'Happiness_Index(1-10)'])}")
+                st.write(f"**Feature Selection:** {'No (All Features)' if st.session_state.use_all_features else 'Yes'}")
             except:
                 st.info("Model information not available")
     

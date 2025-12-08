@@ -20,37 +20,52 @@ class HappinessIndexPredictor:
     on new data for Happiness Index (continuous value 0-10).
     """
     
-    def __init__(self, model_key='knn'):
+    def __init__(self, model_key='knn', use_all_features=False):
         """
         Initialize the predictor
         
         Args:
             model_key: Key identifier for the model ('knn', 'linear', 'random_forest')
+            use_all_features: If True, load model with '_all_features' suffix (without feature selection)
         """
         self.model_key = model_key
+        self.use_all_features = use_all_features
         self.model = None
         self.model_name = None
         
-    def load_model(self, model_key=None):
+    def load_model(self, model_key=None, use_all_features=None):
         """
         Load the trained regression model
         
         Args:
             model_key: Key identifier for the model ('knn', 'linear', 'random_forest')
+            use_all_features: If True, load model with '_all_features' suffix (without feature selection)
         """
         if model_key:
             self.model_key = model_key
+        if use_all_features is not None:
+            self.use_all_features = use_all_features
         
-        # Try to find model file
-        model_files = list(MODELS_DIR.glob(f"{self.model_key}_*.joblib"))
+        # Determine model suffix
+        suffix = "_all_features" if self.use_all_features else ""
+        
+        # Try to find model file with specific suffix first
+        model_files = list(MODELS_DIR.glob(f"{self.model_key}_*{suffix}.joblib"))
         
         if not model_files:
-            # Try alternative naming
-            model_files = list(MODELS_DIR.glob(f"*{self.model_key}*.joblib"))
+            # Try alternative naming patterns
+            if suffix:
+                # Try with suffix in different positions
+                model_files = list(MODELS_DIR.glob(f"*{self.model_key}*{suffix}.joblib"))
+            else:
+                # Try without suffix
+                model_files = list(MODELS_DIR.glob(f"*{self.model_key}*.joblib"))
+                # Filter out models with _all_features suffix
+                model_files = [f for f in model_files if "_all_features" not in f.stem]
         
         if not model_files:
             raise FileNotFoundError(
-                f"Model not found for key '{self.model_key}'. "
+                f"Model not found for key '{self.model_key}' with use_all_features={self.use_all_features}. "
                 f"Available models in {MODELS_DIR}: {list(MODELS_DIR.glob('*.joblib'))}"
             )
         
@@ -59,10 +74,13 @@ class HappinessIndexPredictor:
         self.model = joblib.load(model_path)
         
         # Extract model name from filename
-        self.model_name = model_path.stem.replace(f"{self.model_key}_", "").replace("_", " ").title()
+        self.model_name = model_path.stem.replace(f"{self.model_key}_", "").replace("_all_features", "").replace("_", " ").title()
+        if self.use_all_features:
+            self.model_name += " (All Features)"
         
         print(f"Model loaded successfully: {self.model_name}")
         print(f"Model path: {model_path}")
+        print(f"Using all features: {self.use_all_features}")
     
     def predict_single(self,
                       age: float,
